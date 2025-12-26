@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="vi">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>🧱 Tetris - Xếp Gạch Huyền Thoại</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+                user-select: none;
+            }
+
+            body {
+                min-height: 100vh;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                background: linear-gradient(
+                    135deg,
+                    #0c0c1e 0%,
+                    #1a1a3e 50%,
+                    #0f2027 100%
+                );
+                font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+                overflow: hidden;
+            }
+
+            /* Animated stars background */
+            .stars {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                pointer-events: none;
+                z-index: 0;
+            }
+
+            .star {
+                position: absolute;
+                background: #fff;
+                border-radius: 50%;
+                animation: twinkle 3s infinite;
+            }
+
+            @keyframes twinkle {
+                0%,
+                100% {
+                    opacity: 0.3;
+                    transform: scale(1);
+                }
+                50% {
+                    opacity: 1;
+                    transform: scale(1.2);
+                }
+            }
+
+            .game-container {
+                position: relative;
+                z-index: 1;
+                display: flex;
+                gap: 25px;
+                align-items: flex-start;
+                padding: 20px;
+            }
+
+            /* Left Panel - Next & Hold */
+            .left-panel {
+                display: flex;
+                flex-direction: column;
+                gap: 20px;
+            }
+
+            .panel-box {
+                background: rgba(255, 255, 255, 0.05);
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 15px;
+                padding: 15px;
+                text-align: center;
+            }
+
+            .panel-box h3 {
+                color: rgba(255, 255, 255, 0.7);
+                font-size: 0.85rem;
+                text-transform: uppercase;
+                letter-spacing: 2px;
+                margin-bottom: 10px;
+            }
+
+            .preview-canvas {
+                background: rgba(0, 0, 0, 0.3);
+                border-radius: 10px;
+                display: block;
+                margin: 0 auto;
+            }
+
+            /* Main Game Area */
+            .main-area {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 15px;
+            }
+
+            .header {
+                text-align: center;
+            }
+
+            .header h1 {
+                font-size: 2.5rem;
+                font-weight: 800;
+                background: linear-gradient(
+                    90deg,
+                    #ff6b6b,
+                    #ffd93d,
+                    #6bcb77,
+                    #4d96ff,
+                    #9b59b6
+                );
+                background-size: 400% 400%;
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+                animation: gradientFlow 4s ease infinite;
+                text-shadow: 0 0 40px rgba(255, 107, 107, 0.3);
+            }
+
+            @keyframes gradientFlow {
+                0%,
+                100% {
+                    background-position: 0% 50%;
+                }
+                50% {
+                    background-position: 100% 50%;
+                }
+            }
+
+            .game-board-wrapper {
+                position: relative;
+                padding: 4px;
+                background: linear-gradient(
+                    135deg,
+                    #ff6b6b,
+                    #ffd93d,
+                    #6bcb77,
+                    #4d96ff,
+                    #9b59b6
+                );
+                background-size: 400% 400%;
+                animation: borderGlow 5s ease infinite;
+                border-radius: 15px;
+                box-shadow: 0 0 50px rgba(255, 107, 107, 0.3),
+                    0 0 100px rgba(77, 150, 255, 0.2),
+                    inset 0 0 50px rgba(0, 0, 0, 0.3);
+            }
+
+            @keyframes borderGlow {
+                0%,
+                100% {
+                    background-position: 0% 50%;
+                }
+                50% {
+                    background-position: 100% 50%;
+                }
+            }
+
+            #gameCanvas {
+                display: block;
+                border-radius: 12px;
+                background: linear-gradient(180deg, #0a0a1a 0%, #12122a 100%);
+            }
+
+            /* Combo & Clear Effects */
+            .effect-overlay {
+                position: absolute;
+                top: 4px;
+                left: 4px;
+                right: 4px;
+                bottom: 4px;
+                border-radius: 12px;
+                pointer-events: none;
+                z-index: 10;
+            }
+
+            .combo-text {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                font-size: 3rem;
+                font-weight: 900;
+                color: #ffd93d;
+                text-shadow: 0 0 20px rgba(255, 217, 61, 0.8);
+                opacity: 0;
+                z-index: 15;
+                pointer-events: none;
+            }
+
+            .combo-text.show {
+                animation: comboPopup 0.8s ease-out;
+            }
+
+            @keyframes comboPopup {
+                0% {
+                    opacity: 0;
+                    transform: translate(-50%, -50%) scale(0.5);
+                }
+                30% {
+                    opacity: 1;
+                    transform: translate(-50%, -50%) scale(1.3);
+                }
+                100% {
+                    opacity: 0;
+                    transform: translate(-50%, -60%) scale(1);
+                }
+            }
+
+            /* Right Panel - Stats */
+            .right-panel {
+                display: flex;
+                flex-direction: column;
+                gap: 15px;
+                min-width: 150px;
+            }
+
+            .stat-box {
+                background: rgba(255, 255, 255, 0.05);
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 15px;
+                padding: 15px 20px;
+                text-align: center;
+            }
+
+            .stat-box.score-box {
+                background: linear-gradient(
+                    135deg,
+                    rgba(255, 107, 107, 0.2),
+                    rgba(255, 217, 61, 0.1)
+                );
+                border-color: rgba(255, 107, 107, 0.3);
+            }
+
+            .stat-label {
+                color: rgba(255, 255, 255, 0.6);
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 2px;
+                margin-bottom: 5px;
+            }
+
+            .stat-value {
+                font-size: 1.8rem;
+                font-weight: 700;
+                background: linear-gradient(90deg, #ff6b6b, #ffd93d);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+            }
+
+            .stat-value.level {
+                background: linear-gradient(90deg, #6bcb77, #4d96ff);
+                -webkit-background-clip: text;
+                background-clip: text;
+            }
+
+            .stat-value.lines {
+                background: linear-gradient(90deg, #4d96ff, #9b59b6);
+                -webkit-background-clip: text;
+                background-clip: text;
+            }
+
+            .stat-value.time {
+                background: linear-gradient(90deg, #ff8e53, #ff6b6b);
+                -webkit-background-clip: text;
+                background-clip: text;
+                font-size: 1.4rem;
+            }
+
+            /* Controls Info */
+            .controls-box {
+                background: rgba(255, 255, 255, 0.03);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 15px;
+                padding: 15px;
+            }
+
+            .controls-box h4 {
+                color: rgba(255, 255, 255, 0.6);
+                font-size: 0.7rem;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+                margin-bottom: 10px;
+                text-align: center;
+            }
+
+            .control-item {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 8px;
+                font-size: 0.75rem;
+                color: rgba(255, 255, 255, 0.5);
+            }
+
+            .key {
+                padding: 4px 8px;
+                background: rgba(255, 255, 255, 0.1);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 5px;
+                color: #fff;
+                font-size: 0.7rem;
+            }
+
+            /* Mobile Controls */
+            .mobile-controls {
+                display: none;
+                gap: 15px;
+                margin-top: 15px;
+                justify-content: center;
+            }
+
+            .control-group {
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                align-items: center;
+            }
+
+            .control-row {
+                display: flex;
+                gap: 5px;
+            }
+
+            .ctrl-btn {
+                width: 50px;
+                height: 50px;
+                border: none;
+                border-radius: 12px;
+                background: linear-gradient(
+                    145deg,
+                    rgba(255, 255, 255, 0.15),
+                    rgba(255, 255, 255, 0.05)
+                );
+                backdrop-filter: blur(10px);
+                color: #fff;
+                font-size: 1.2rem;
+                cursor: pointer;
+                transition: all 0.15s;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            }
+
+            .ctrl-btn:active {
+                transform: scale(0.92);
+                background: linear-gradient(
+                    145deg,
+                    rgba(255, 107, 107, 0.3),
+                    rgba(255, 217, 61, 0.2)
+                );
+            }
+
+            .ctrl-btn.wide {
+                width: 110px;
+            }
+
+            .ctrl-btn.action {
+                background: linear-gradient(
+                    145deg,
+                    rgba(107, 203, 119, 0.3),
+                    rgba(77, 150, 255, 0.2)
+                );
+            }
+
+            /* Overlay Screens */
+            .overlay {
+                position: absolute;
+                top: 4px;
+                left: 4px;
+                right: 4px;
+                bottom: 4px;
+                background: rgba(0, 0, 0, 0.9);
+                backdrop-filter: blur(10px);
+                border-radius: 12px;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                gap: 25px;
+                color: #fff;
+                z-index: 20;
+                transition: opacity 0.3s;
+            }
+
+            .overlay.hidden {
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            .overlay h2 {
+                font-size: 2.2rem;
+                text-transform: uppercase;
+                letter-spacing: 5px;
+            }
+
+            .overlay.start-screen h2 {
+                background: linear-gradient(
+                    90deg,
+                    #ff6b6b,
+                    #ffd93d,
+                    #6bcb77,
+                    #4d96ff
+                );
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+            }
+
+            .overlay.game-over h2 {
+                background: linear-gradient(90deg, #ff6b6b, #ff8e53);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+            }
+
+            .overlay.pause-screen h2 {
+                background: linear-gradient(90deg, #4d96ff, #9b59b6);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+            }
+
+            .difficulty-select {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 12px;
+            }
+
+            .difficulty-select label {
+                font-size: 0.9rem;
+                opacity: 0.7;
+            }
+
+            .diff-buttons {
+                display: flex;
+                gap: 10px;
+            }
+
+            .diff-btn {
+                padding: 10px 20px;
+                border: 2px solid rgba(255, 255, 255, 0.3);
+                background: transparent;
+                color: #fff;
+                border-radius: 25px;
+                cursor: pointer;
+                transition: all 0.3s;
+                font-size: 0.85rem;
+            }
+
+            .diff-btn:hover,
+            .diff-btn.active {
+                border-color: #6bcb77;
+                background: rgba(107, 203, 119, 0.2);
+                box-shadow: 0 0 20px rgba(107, 203, 119, 0.3);
+            }
+
+            .play-btn {
+                padding: 15px 50px;
+                font-size: 1.1rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 3px;
+                border: none;
+                border-radius: 50px;
+                background: linear-gradient(135deg, #6bcb77, #4d96ff);
+                color: #fff;
+                cursor: pointer;
+                transition: all 0.3s;
+                box-shadow: 0 10px 30px rgba(107, 203, 119, 0.4);
+            }
+
+            .play-btn:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 15px 40px rgba(107, 203, 119, 0.5);
+            }
+
+            .final-stats {
+                display: flex;
+                gap: 30px;
+                text-align: center;
+            }
+
+            .final-stat {
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .final-stat-label {
+                font-size: 0.75rem;
+                opacity: 0.6;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+            }
+
+            .final-stat-value {
+                font-size: 1.8rem;
+                font-weight: 700;
+                color: #ffd93d;
+            }
+
+            .instructions {
+                max-width: 280px;
+                text-align: center;
+                font-size: 0.8rem;
+                line-height: 1.6;
+                opacity: 0.6;
+            }
+
+            /* Ghost piece indicator */
+            .ghost-info {
+                font-size: 0.7rem;
+                opacity: 0.5;
+                text-align: center;
+                margin-top: 5px;
+            }
+
+            /* Save Score Modal */
+            .save-score-modal {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.8);
+                backdrop-filter: blur(10px);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 100;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.3s;
+            }
+
+            .save-score-modal.show {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
+            .modal-content {
+                background: linear-gradient(135deg, #1a1a3e 0%, #2d2d5a 100%);
+                border: 2px solid rgba(255, 255, 255, 0.1);
+                border-radius: 25px;
+                padding: 40px;
+                text-align: center;
+                max-width: 400px;
+                width: 90%;
+                box-shadow: 0 0 60px rgba(107, 203, 119, 0.3),
+                    0 0 100px rgba(77, 150, 255, 0.2);
+                animation: modalPop 0.3s ease-out;
+            }
+
+            @keyframes modalPop {
+                0% {
+                    transform: scale(0.8);
+                    opacity: 0;
+                }
+                100% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+            }
+
+            .modal-icon {
+                font-size: 4rem;
+                margin-bottom: 20px;
+                animation: bounce 1s infinite;
+            }
+
+            @keyframes bounce {
+                0%,
+                100% {
+                    transform: translateY(0);
+                }
+                50% {
+                    transform: translateY(-10px);
+                }
+            }
+
+            .modal-title {
+                font-size: 1.5rem;
+                font-weight: 700;
+                color: #fff;
+                margin-bottom: 10px;
+            }
+
+            .modal-subtitle {
+                font-size: 0.9rem;
+                color: rgba(255, 255, 255, 0.6);
+                margin-bottom: 25px;
+            }
+
+            .modal-score {
+                font-size: 3rem;
+                font-weight: 900;
+                background: linear-gradient(90deg, #ffd93d, #ff6b6b);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+                margin-bottom: 10px;
+            }
+
+            .modal-details {
+                display: flex;
+                justify-content: center;
+                gap: 30px;
+                margin-bottom: 30px;
+                font-size: 0.85rem;
+                color: rgba(255, 255, 255, 0.7);
+            }
+
+            .modal-detail {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+
+            .modal-detail span:first-child {
+                font-size: 0.7rem;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+                opacity: 0.6;
+            }
+
+            .modal-detail span:last-child {
+                font-weight: 600;
+                color: #6bcb77;
+            }
+
+            .modal-buttons {
+                display: flex;
+                gap: 15px;
+                justify-content: center;
+            }
+
+            .modal-btn {
+                padding: 12px 35px;
+                font-size: 1rem;
+                font-weight: 600;
+                border: none;
+                border-radius: 30px;
+                cursor: pointer;
+                transition: all 0.3s;
+            }
+
+            .modal-btn.save {
+                background: linear-gradient(135deg, #6bcb77, #4d96ff);
+                color: #fff;
+                box-shadow: 0 8px 25px rgba(107, 203, 119, 0.4);
+            }
+
+            .modal-btn.save:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 12px 35px rgba(107, 203, 119, 0.5);
+            }
+
+            .modal-btn.cancel {
+                background: rgba(255, 255, 255, 0.1);
+                color: #fff;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            }
+
+            .modal-btn.cancel:hover {
+                background: rgba(255, 255, 255, 0.2);
+            }
+
+            .lark-badge {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                margin-top: 20px;
+                font-size: 0.75rem;
+                color: rgba(255, 255, 255, 0.4);
+            }
+
+            .lark-badge svg {
+                width: 16px;
+                height: 16px;
+                fill: rgba(255, 255, 255, 0.4);
+            }
+
+            /* Responsive */
+            @media (max-width: 900px) {
+                .game-container {
+                    flex-direction: column;
+                    align-items: center;
+                }
+
+                .left-panel,
+                .right-panel {
+                    flex-direction: row;
+                    flex-wrap: wrap;
+                    justify-content: center;
+                }
+
+                .controls-box {
+                    display: none;
+                }
+
+                .mobile-controls {
+                    display: flex;
+                }
+            }
+
+            @media (max-width: 400px) {
+                .header h1 {
+                    font-size: 1.8rem;
+                }
+
+                #gameCanvas {
+                    width: 280px;
+                    height: 560px;
+                }
+
+                .ctrl-btn {
+                    width: 45px;
+                    height: 45px;
+                }
+
+                .ctrl-btn.wide {
+                    width: 95px;
+                }
+
+                .modal-content {
+                    padding: 25px;
+                }
+
+                .modal-score {
+                    font-size: 2.5rem;
+                }
+
+                .modal-buttons {
+                    flex-direction: column;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <!-- Animated Stars Background -->
+        <div class="stars" id="stars"></div>
+
+        <div class="game-container">
+            <!-- Left Panel -->
+            <div class="left-panel">
+                <div class="panel-box">
+                    <h3>Giữ</h3>
+                    <canvas
+                        id="holdCanvas"
+                        class="preview-canvas"
+                        width="100"
+                        height="80"
+                    ></canvas>
+                    <div class="ghost-info">Nhấn C để giữ</div>
+                </div>
+                <div class="panel-box">
+                    <h3>Tiếp theo</h3>
+                    <canvas
+                        id="nextCanvas"
+                        class="preview-canvas"
+                        width="100"
+                        height="280"
+                    ></canvas>
+                </div>
+            </div>
+
+            <!-- Main Game Area -->
+            <div class="main-area">
+                <div class="header">
+                    <h1>🧱 TETRIS</h1>
+                </div>
+
+                <div class="game-board-wrapper">
+                    <canvas id="gameCanvas" width="300" height="600"></canvas>
+
+                    <div class="combo-text" id="comboText"></div>
+
+                    <!-- Start Screen -->
+                    <div class="overlay start-screen" id="startScreen">
+                        <h2>TETRIS</h2>
+
+                        <div class="difficulty-select">
+                            <label>Chọn độ khó:</label>
+                            <div class="diff-buttons">
+                                <button class="diff-btn" data-level="1">
+                                    Dễ
+                                </button>
+                                <button class="diff-btn active" data-level="5">
+                                    Thường
+                                </button>
+                                <button class="diff-btn" data-level="10">
+                                    Khó
+                                </button>
+                                <button class="diff-btn" data-level="15">
+                                    Điên
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="instructions">
+                            Xếp các khối gạch để tạo thành hàng ngang hoàn
+                            chỉnh. Xóa nhiều hàng cùng lúc để nhận điểm bonus.
+                            Tốc độ sẽ tăng theo level!
+                        </div>
+
+                        <button class="play-btn" id="startBtn">Bắt Đầu</button>
+                    </div>
+
+                    <!-- Pause Screen -->
+                    <div class="overlay pause-screen hidden" id="pauseScreen">
+                        <h2>⏸️ TẠM DỪNG</h2>
+                        <button class="play-btn" id="resumeBtn">
+                            Tiếp Tục
+                        </button>
+                    </div>
+
+                    <!-- Game Over Screen -->
+                    <div class="overlay game-over hidden" id="gameOverScreen">
+                        <h2>💀 GAME OVER</h2>
+
+                        <div class="final-stats">
+                            <div class="final-stat">
+                                <span class="final-stat-label">Điểm</span>
+                                <span class="final-stat-value" id="finalScore"
+                                    >0</span
+                                >
+                            </div>
+                            <div class="final-stat">
+                                <span class="final-stat-label">Level</span>
+                                <span class="final-stat-value" id="finalLevel"
+                                    >1</span
+                                >
+                            </div>
+                            <div class="final-stat">
+                                <span class="final-stat-label">Lines</span>
+                                <span class="final-stat-value" id="finalLines"
+                                    >0</span
+                                >
+                            </div>
+                        </div>
+
+                        <button class="play-btn" id="restartBtn">
+                            Chơi Lại
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mobile Controls -->
+                <div class="mobile-controls">
+                    <div class="control-group">
+                        <div class="control-row">
+                            <button
+                                class="ctrl-btn action"
+                                data-action="rotate"
+                            >
+                                🔄
+                            </button>
+                            <button class="ctrl-btn action" data-action="hold">
+                                📦
+                            </button>
+                        </div>
+                        <div class="control-row">
+                            <button class="ctrl-btn" data-action="left">
+                                ◀️
+                            </button>
+                            <button class="ctrl-btn" data-action="down">
+                                🔽
+                            </button>
+                            <button class="ctrl-btn" data-action="right">
+                                ▶️
+                            </button>
+                        </div>
+                        <div class="control-row">
+                            <button
+                                class="ctrl-btn wide"
+                                data-action="hardDrop"
+                            >
+                                ⬇️ Thả
+                            </button>
+                            <button class="ctrl-btn" data-action="pause">
+                                ⏸️
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="right-panel">
+                <div class="stat-box score-box">
+                    <div class="stat-label">Điểm</div>
+                    <div class="stat-value" id="score">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Kỷ lục</div>
+                    <div class="stat-value" id="highScore">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Level</div>
+                    <div class="stat-value level" id="level">1</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Lines</div>
+                    <div class="stat-value lines" id="lines">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Thời gian</div>
+                    <div class="stat-value time" id="time">00:00</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Combo</div>
+                    <div class="stat-value" id="combo">0</div>
+                </div>
+
+                <div class="controls-box">
+                    <h4>Điều khiển</h4>
+                    <div class="control-item">
+                        <span>Di chuyển</span>
+                        <span class="key">← →</span>
+                    </div>
+                    <div class="control-item">
+                        <span>Xoay</span>
+                        <span class="key">↑ / Z X</span>
+                    </div>
+                    <div class="control-item">
+                        <span>Soft Drop</span>
+                        <span class="key">↓</span>
+                    </div>
+                    <div class="control-item">
+                        <span>Hard Drop</span>
+                        <span class="key">Space</span>
+                    </div>
+                    <div class="control-item">
+                        <span>Giữ</span>
+                        <span class="key">C</span>
+                    </div>
+                    <div class="control-item">
+                        <span>Tạm dừng</span>
+                        <span class="key">P / Esc</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Save Score Modal -->
+        <div class="save-score-modal" id="saveScoreModal">
+            <div class="modal-content">
+                <div class="modal-icon">🏆</div>
+                <div class="modal-title">Lưu Điểm Của Bạn!</div>
+                <div class="modal-subtitle">
+                    Bạn có muốn ghi danh vào bảng xếp hạng không?
+                </div>
+
+                <div class="modal-score" id="modalScore">0</div>
+
+                <div class="modal-details">
+                    <div class="modal-detail">
+                        <span>Level</span>
+                        <span id="modalLevel">1</span>
+                    </div>
+                    <div class="modal-detail">
+                        <span>Lines</span>
+                        <span id="modalLines">0</span>
+                    </div>
+                    <div class="modal-detail">
+                        <span>Thời gian</span>
+                        <span id="modalTime">00:00</span>
+                    </div>
+                </div>
+
+                <div class="modal-buttons">
+                    <button class="modal-btn save" id="saveScoreBtn">
+                        ✅ Lưu Điểm
+                    </button>
+                    <button class="modal-btn cancel" id="cancelSaveBtn">
+                        ❌ Không, cảm ơn
+                    </button>
+                </div>
+
+                <div class="lark-badge">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path
+                            d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
+                        />
+                    </svg>
+                    Powered by Lark Form
+                </div>
+            </div>
+        </div>
+
+        <script>
+            // ==================== LARK FORM CONFIGURATION ====================
+            const LARK_FORM_CONFIG = {
+                baseUrl:
+                    "https://transform.sg.larksuite.com/share/base/form/shrlgKyYNYymM4eeHL38CVCHMph",
+                gameName: "Tetris",
+                fields: {
+                    gameName: "gameName",
+                    score: "Score",
+                    timePlay: "timePlay(second)",
+                },
+            };
+
+            // Function to generate Lark Form URL with prefill and hide
+            function generateLarkFormUrl(score, timePlaySeconds) {
+                const baseUrl = LARK_FORM_CONFIG.baseUrl;
+                const gameName = encodeURIComponent(LARK_FORM_CONFIG.gameName);
+                const scoreValue = encodeURIComponent(score);
+                const timeValue = encodeURIComponent(timePlaySeconds);
+
+                // Build URL with prefill and hide parameters
+                const params = [
+                    `prefill_${LARK_FORM_CONFIG.fields.gameName}=${gameName}`,
+                    `prefill_${LARK_FORM_CONFIG.fields.score}=${scoreValue}`,
+                    `prefill_${LARK_FORM_CONFIG.fields.timePlay}=${timeValue}`,
+                    `hide_${LARK_FORM_CONFIG.fields.gameName}=1`,
+                    `hide_${LARK_FORM_CONFIG.fields.score}=1`,
+                    `hide_${LARK_FORM_CONFIG.fields.timePlay}=1`,
+                ].join("&");
+
+                return `${baseUrl}?${params}`;
+            }
+
+            // ==================== GAME CONFIGURATION ====================
+            const CONFIG = {
+                cols: 10,
+                rows: 20,
+                blockSize: 30,
+                previewBlockSize: 20,
+                colors: {
+                    I: { main: "#00f5ff", light: "#80faff", dark: "#00c4cc" },
+                    O: { main: "#ffd93d", light: "#ffe680", dark: "#ccae31" },
+                    T: { main: "#9b59b6", light: "#c39bd3", dark: "#7d3c98" },
+                    S: { main: "#6bcb77", light: "#a3e4ab", dark: "#4a9c54" },
+                    Z: { main: "#ff6b6b", light: "#ff9e9e", dark: "#cc5656" },
+                    J: { main: "#4d96ff", light: "#8cb8ff", dark: "#3d78cc" },
+                    L: { main: "#ff8e53", light: "#ffb899", dark: "#cc7242" },
+                },
+                pieces: {
+                    I: [
+                        [
+                            [0, 0, 0, 0],
+                            [1, 1, 1, 1],
+                            [0, 0, 0, 0],
+                            [0, 0, 0, 0],
+                        ],
+                        [
+                            [0, 0, 1, 0],
+                            [0, 0, 1, 0],
+                            [0, 0, 1, 0],
+                            [0, 0, 1, 0],
+                        ],
+                        [
+                            [0, 0, 0, 0],
+                            [0, 0, 0, 0],
+                            [1, 1, 1, 1],
+                            [0, 0, 0, 0],
+                        ],
+                        [
+                            [0, 1, 0, 0],
+                            [0, 1, 0, 0],
+                            [0, 1, 0, 0],
+                            [0, 1, 0, 0],
+                        ],
+                    ],
+                    O: [
+                        [
+                            [1, 1],
+                            [1, 1],
+                        ],
+                        [
+                            [1, 1],
+                            [1, 1],
+                        ],
+                        [
+                            [1, 1],
+                            [1, 1],
+                        ],
+                        [
+                            [1, 1],
+                            [1, 1],
+                        ],
+                    ],
+                    T: [
+                        [
+                            [0, 1, 0],
+                            [1, 1, 1],
+                            [0, 0, 0],
+                        ],
+                        [
+                            [0, 1, 0],
+                            [0, 1, 1],
+                            [0, 1, 0],
+                        ],
+                        [
+                            [0, 0, 0],
+                            [1, 1, 1],
+                            [0, 1, 0],
+                        ],
+                        [
+                            [0, 1, 0],
+                            [1, 1, 0],
+                            [0, 1, 0],
+                        ],
+                    ],
+                    S: [
+                        [
+                            [0, 1, 1],
+                            [1, 1, 0],
+                            [0, 0, 0],
+                        ],
+                        [
+                            [0, 1, 0],
+                            [0, 1, 1],
+                            [0, 0, 1],
+                        ],
+                        [
+                            [0, 0, 0],
+                            [0, 1, 1],
+                            [1, 1, 0],
+                        ],
+                        [
+                            [1, 0, 0],
+                            [1, 1, 0],
+                            [0, 1, 0],
+                        ],
+                    ],
+                    Z: [
+                        [
+                            [1, 1, 0],
+                            [0, 1, 1],
+                            [0, 0, 0],
+                        ],
+                        [
+                            [0, 0, 1],
+                            [0, 1, 1],
+                            [0, 1, 0],
+                        ],
+                        [
+                            [0, 0, 0],
+                            [1, 1, 0],
+                            [0, 1, 1],
+                        ],
+                        [
+                            [0, 1, 0],
+                            [1, 1, 0],
+                            [1, 0, 0],
+                        ],
+                    ],
+                    J: [
+                        [
+                            [1, 0, 0],
+                            [1, 1, 1],
+                            [0, 0, 0],
+                        ],
+                        [
+                            [0, 1, 1],
+                            [0, 1, 0],
+                            [0, 1, 0],
+                        ],
+                        [
+                            [0, 0, 0],
+                            [1, 1, 1],
+                            [0, 0, 1],
+                        ],
+                        [
+                            [0, 1, 0],
+                            [0, 1, 0],
+                            [1, 1, 0],
+                        ],
+                    ],
+                    L: [
+                        [
+                            [0, 0, 1],
+                            [1, 1, 1],
+                            [0, 0, 0],
+                        ],
+                        [
+                            [0, 1, 0],
+                            [0, 1, 0],
+                            [0, 1, 1],
+                        ],
+                        [
+                            [0, 0, 0],
+                            [1, 1, 1],
+                            [1, 0, 0],
+                        ],
+                        [
+                            [1, 1, 0],
+                            [0, 1, 0],
+                            [0, 1, 0],
+                        ],
+                    ],
+                },
+                wallKicks: {
+                    normal: [
+                        [
+                            [0, 0],
+                            [-1, 0],
+                            [-1, 1],
+                            [0, -2],
+                            [-1, -2],
+                        ],
+                        [
+                            [0, 0],
+                            [1, 0],
+                            [1, -1],
+                            [0, 2],
+                            [1, 2],
+                        ],
+                        [
+                            [0, 0],
+                            [1, 0],
+                            [1, 1],
+                            [0, -2],
+                            [1, -2],
+                        ],
+                        [
+                            [0, 0],
+                            [-1, 0],
+                            [-1, -1],
+                            [0, 2],
+                            [-1, 2],
+                        ],
+                    ],
+                    I: [
+                        [
+                            [0, 0],
+                            [-2, 0],
+                            [1, 0],
+                            [-2, -1],
+                            [1, 2],
+                        ],
+                        [
+                            [0, 0],
+                            [-1, 0],
+                            [2, 0],
+                            [-1, 2],
+                            [2, -1],
+                        ],
+                        [
+                            [0, 0],
+                            [2, 0],
+                            [-1, 0],
+                            [2, 1],
+                            [-1, -2],
+                        ],
+                        [
+                            [0, 0],
+                            [1, 0],
+                            [-2, 0],
+                            [1, -2],
+                            [-2, 1],
+                        ],
+                    ],
+                },
+                points: {
+                    single: 100,
+                    double: 300,
+                    triple: 500,
+                    tetris: 800,
+                    softDrop: 1,
+                    hardDrop: 2,
+                    combo: 50,
+                },
+                speeds: [
+                    800, 720, 630, 550, 470, 380, 300, 220, 130, 100, 80, 70,
+                    60, 50, 40, 30, 25, 20, 15, 10,
+                ],
+            };
+
+            // ==================== GAME STATE ====================
+            let canvas, ctx, holdCanvas, holdCtx, nextCanvas, nextCtx;
+            let board = [];
+            let currentPiece = null;
+            let currentX = 0,
+                currentY = 0;
+            let currentRotation = 0;
+            let holdPiece = null;
+            let canHold = true;
+            let nextPieces = [];
+            let score = 0;
+            let highScore =
+                parseInt(localStorage.getItem("tetrisHighScore")) || 0;
+            let level = 1;
+            let startLevel = 1;
+            let lines = 0;
+            let combo = -1;
+            let gameLoop = null;
+            let dropTimer = null;
+            let lastDrop = 0;
+            let isPlaying = false;
+            let isPaused = false;
+            let lockDelay = 0;
+            let maxLockDelay = 500;
+            let lockMoves = 0;
+            let maxLockMoves = 15;
+            let particles = [];
+            let lineClearEffect = [];
+
+            // Time tracking
+            let gameStartTime = 0;
+            let totalPlayTime = 0;
+            let timeInterval = null;
+
+            // DOM Elements
+            const scoreDisplay = document.getElementById("score");
+            const highScoreDisplay = document.getElementById("highScore");
+            const levelDisplay = document.getElementById("level");
+            const linesDisplay = document.getElementById("lines");
+            const comboDisplay = document.getElementById("combo");
+            const timeDisplay = document.getElementById("time");
+            const startScreen = document.getElementById("startScreen");
+            const pauseScreen = document.getElementById("pauseScreen");
+            const gameOverScreen = document.getElementById("gameOverScreen");
+            const comboText = document.getElementById("comboText");
+            const saveScoreModal = document.getElementById("saveScoreModal");
+
+            // ==================== INITIALIZATION ====================
+            function init() {
+                canvas = document.getElementById("gameCanvas");
+                ctx = canvas.getContext("2d");
+                holdCanvas = document.getElementById("holdCanvas");
+                holdCtx = holdCanvas.getContext("2d");
+                nextCanvas = document.getElementById("nextCanvas");
+                nextCtx = nextCanvas.getContext("2d");
+
+                highScoreDisplay.textContent = highScore;
+
+                createStars();
+                setupEventListeners();
+                drawEmptyBoard();
+            }
+
+            function createStars() {
+                const starsContainer = document.getElementById("stars");
+                for (let i = 0; i < 100; i++) {
+                    const star = document.createElement("div");
+                    star.className = "star";
+                    star.style.left = Math.random() * 100 + "%";
+                    star.style.top = Math.random() * 100 + "%";
+                    star.style.width = star.style.height =
+                        1 + Math.random() * 2 + "px";
+                    star.style.animationDelay = Math.random() * 3 + "s";
+                    star.style.animationDuration = 2 + Math.random() * 2 + "s";
+                    starsContainer.appendChild(star);
+                }
+            }
+
+            function setupEventListeners() {
+                // Difficulty buttons
+                document.querySelectorAll(".diff-btn").forEach((btn) => {
+                    btn.addEventListener("click", () => {
+                        document
+                            .querySelectorAll(".diff-btn")
+                            .forEach((b) => b.classList.remove("active"));
+                        btn.classList.add("active");
+                        startLevel = parseInt(btn.dataset.level);
+                    });
+                });
+
+                // Start/Restart buttons
+                document
+                    .getElementById("startBtn")
+                    .addEventListener("click", startGame);
+                document
+                    .getElementById("restartBtn")
+                    .addEventListener("click", startGame);
+                document
+                    .getElementById("resumeBtn")
+                    .addEventListener("click", togglePause);
+
+                // Save score modal buttons
+                document
+                    .getElementById("saveScoreBtn")
+                    .addEventListener("click", saveScoreToLark);
+                document
+                    .getElementById("cancelSaveBtn")
+                    .addEventListener("click", closeSaveModal);
+
+                // Keyboard controls
+                document.addEventListener("keydown", handleKeyDown);
+
+                // Mobile controls
+                document.querySelectorAll(".ctrl-btn").forEach((btn) => {
+                    const action = btn.dataset.action;
+
+                    btn.addEventListener("click", () => handleAction(action));
+
+                    let interval;
+                    btn.addEventListener("touchstart", (e) => {
+                        e.preventDefault();
+                        handleAction(action);
+                        if (["left", "right", "down"].includes(action)) {
+                            interval = setInterval(
+                                () => handleAction(action),
+                                80
+                            );
+                        }
+                    });
+                    btn.addEventListener("touchend", () => {
+                        if (interval) clearInterval(interval);
+                    });
+                });
+            }
+
+            function handleKeyDown(e) {
+                if (!isPlaying) return;
+                if (isPaused && e.code !== "KeyP" && e.code !== "Escape")
+                    return;
+
+                const actions = {
+                    ArrowLeft: "left",
+                    ArrowRight: "right",
+                    ArrowDown: "down",
+                    ArrowUp: "rotateCW",
+                    KeyX: "rotateCW",
+                    KeyZ: "rotateCCW",
+                    Space: "hardDrop",
+                    KeyC: "hold",
+                    ShiftLeft: "hold",
+                    KeyP: "pause",
+                    Escape: "pause",
+                };
+
+                const action = actions[e.code];
+                if (action) {
+                    e.preventDefault();
+                    handleAction(action);
+                }
+            }
+
+            function handleAction(action) {
+                if (!isPlaying) return;
+                if (isPaused && action !== "pause") return;
+
+                switch (action) {
+                    case "left":
+                        movePiece(-1, 0);
+                        break;
+                    case "right":
+                        movePiece(1, 0);
+                        break;
+                    case "down":
+                        if (movePiece(0, 1)) {
+                            score += CONFIG.points.softDrop;
+                            updateUI();
+                        }
+                        break;
+                    case "rotateCW":
+                    case "rotate":
+                        rotatePiece(1);
+                        break;
+                    case "rotateCCW":
+                        rotatePiece(-1);
+                        break;
+                    case "hardDrop":
+                        hardDrop();
+                        break;
+                    case "hold":
+                        holdCurrentPiece();
+                        break;
+                    case "pause":
+                        togglePause();
+                        break;
+                }
+            }
+
+            // ==================== TIME TRACKING ====================
+            function startTimer() {
+                gameStartTime = Date.now();
+                totalPlayTime = 0;
+                timeInterval = setInterval(updateTime, 1000);
+            }
+
+            function stopTimer() {
+                if (timeInterval) {
+                    clearInterval(timeInterval);
+                    timeInterval = null;
+                }
+            }
+
+            function updateTime() {
+                if (!isPaused) {
+                    totalPlayTime = Math.floor(
+                        (Date.now() - gameStartTime) / 1000
+                    );
+                    timeDisplay.textContent = formatTime(totalPlayTime);
+                }
+            }
+
+            function formatTime(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins.toString().padStart(2, "0")}:${secs
+                    .toString()
+                    .padStart(2, "0")}`;
+            }
+
+            // ==================== GAME LOGIC ====================
+            function startGame() {
+                // Reset state
+                board = Array(CONFIG.rows)
+                    .fill(null)
+                    .map(() => Array(CONFIG.cols).fill(0));
+                score = 0;
+                level = startLevel;
+                lines = 0;
+                combo = -1;
+                holdPiece = null;
+                canHold = true;
+                nextPieces = [];
+                particles = [];
+                lineClearEffect = [];
+
+                // Fill next pieces bag
+                fillBag();
+                fillBag();
+
+                // Spawn first piece
+                spawnPiece();
+
+                // Hide overlays
+                startScreen.classList.add("hidden");
+                pauseScreen.classList.add("hidden");
+                gameOverScreen.classList.add("hidden");
+                saveScoreModal.classList.remove("show");
+
+                isPlaying = true;
+                isPaused = false;
+
+                // Start timer
+                startTimer();
+
+                updateUI();
+                drawHoldPiece();
+                drawNextPieces();
+
+                // Start game loop
+                lastDrop = performance.now();
+                if (gameLoop) cancelAnimationFrame(gameLoop);
+                gameLoop = requestAnimationFrame(update);
+            }
+
+            function update(timestamp) {
+                if (!isPlaying || isPaused) {
+                    gameLoop = requestAnimationFrame(update);
+                    return;
+                }
+
+                const dropSpeed =
+                    CONFIG.speeds[
+                        Math.min(level - 1, CONFIG.speeds.length - 1)
+                    ];
+
+                // Auto drop
+                if (timestamp - lastDrop >= dropSpeed) {
+                    if (!movePiece(0, 1)) {
+                        lockDelay += timestamp - lastDrop;
+                        if (
+                            lockDelay >= maxLockDelay ||
+                            lockMoves >= maxLockMoves
+                        ) {
+                            lockPiece();
+                        }
+                    } else {
+                        lockDelay = 0;
+                        lockMoves = 0;
+                    }
+                    lastDrop = timestamp;
+                }
+
+                // Update particles
+                updateParticles();
+
+                // Render
+                draw();
+
+                gameLoop = requestAnimationFrame(update);
+            }
+
+            function fillBag() {
+                const pieces = ["I", "O", "T", "S", "Z", "J", "L"];
+                for (let i = pieces.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+                }
+                nextPieces.push(...pieces);
+            }
+
+            function spawnPiece() {
+                if (nextPieces.length < 7) fillBag();
+
+                const type = nextPieces.shift();
+                currentPiece = type;
+                currentRotation = 0;
+
+                const shape = CONFIG.pieces[type][0];
+                currentX = Math.floor((CONFIG.cols - shape[0].length) / 2);
+                currentY = type === "I" ? -1 : 0;
+
+                lockDelay = 0;
+                lockMoves = 0;
+                canHold = true;
+
+                if (!isValidPosition(currentX, currentY, currentRotation)) {
+                    gameOver();
+                }
+
+                drawNextPieces();
+            }
+
+            function movePiece(dx, dy) {
+                if (
+                    isValidPosition(
+                        currentX + dx,
+                        currentY + dy,
+                        currentRotation
+                    )
+                ) {
+                    currentX += dx;
+                    currentY += dy;
+                    if (dy === 0) {
+                        lockMoves++;
+                        lockDelay = 0;
+                    }
+                    return true;
+                }
+                return false;
+            }
+
+            function rotatePiece(dir) {
+                const newRotation = (currentRotation + dir + 4) % 4;
+                const kicks =
+                    currentPiece === "I"
+                        ? CONFIG.wallKicks.I
+                        : CONFIG.wallKicks.normal;
+                const kickIndex = dir === 1 ? currentRotation : newRotation;
+
+                for (const [kx, ky] of kicks[kickIndex]) {
+                    const nx = currentX + (dir === 1 ? kx : -kx);
+                    const ny = currentY + (dir === 1 ? -ky : ky);
+
+                    if (isValidPosition(nx, ny, newRotation)) {
+                        currentX = nx;
+                        currentY = ny;
+                        currentRotation = newRotation;
+                        lockMoves++;
+                        lockDelay = 0;
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function hardDrop() {
+                let dropDistance = 0;
+                while (movePiece(0, 1)) {
+                    dropDistance++;
+                }
+                score += dropDistance * CONFIG.points.hardDrop;
+                updateUI();
+                lockPiece();
+            }
+
+            function holdCurrentPiece() {
+                if (!canHold) return;
+
+                canHold = false;
+                const temp = currentPiece;
+
+                if (holdPiece) {
+                    currentPiece = holdPiece;
+                    currentRotation = 0;
+                    const shape = CONFIG.pieces[currentPiece][0];
+                    currentX = Math.floor((CONFIG.cols - shape[0].length) / 2);
+                    currentY = currentPiece === "I" ? -1 : 0;
+                } else {
+                    spawnPiece();
+                }
+
+                holdPiece = temp;
+                lockDelay = 0;
+                lockMoves = 0;
+
+                drawHoldPiece();
+            }
+
+            function isValidPosition(x, y, rotation) {
+                const shape = CONFIG.pieces[currentPiece][rotation];
+
+                for (let row = 0; row < shape.length; row++) {
+                    for (let col = 0; col < shape[row].length; col++) {
+                        if (shape[row][col]) {
+                            const newX = x + col;
+                            const newY = y + row;
+
+                            if (
+                                newX < 0 ||
+                                newX >= CONFIG.cols ||
+                                newY >= CONFIG.rows
+                            ) {
+                                return false;
+                            }
+
+                            if (newY >= 0 && board[newY][newX]) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+                return true;
+            }
+
+            function lockPiece() {
+                const shape = CONFIG.pieces[currentPiece][currentRotation];
+
+                for (let row = 0; row < shape.length; row++) {
+                    for (let col = 0; col < shape[row].length; col++) {
+                        if (shape[row][col]) {
+                            const boardY = currentY + row;
+                            const boardX = currentX + col;
+
+                            if (boardY >= 0) {
+                                board[boardY][boardX] = currentPiece;
+                            }
+                        }
+                    }
+                }
+
+                createLockParticles();
+                checkLines();
+                spawnPiece();
+            }
+
+            function checkLines() {
+                const clearedRows = [];
+
+                for (let row = CONFIG.rows - 1; row >= 0; row--) {
+                    if (board[row].every((cell) => cell !== 0)) {
+                        clearedRows.push(row);
+                    }
+                }
+
+                if (clearedRows.length > 0) {
+                    clearedRows.forEach((row) => {
+                        createLineClearParticles(row);
+                    });
+
+                    clearedRows.forEach((row) => {
+                        board.splice(row, 1);
+                        board.unshift(Array(CONFIG.cols).fill(0));
+                    });
+
+                    combo++;
+                    const linePoints = [
+                        0,
+                        CONFIG.points.single,
+                        CONFIG.points.double,
+                        CONFIG.points.triple,
+                        CONFIG.points.tetris,
+                    ];
+                    const basePoints =
+                        linePoints[Math.min(clearedRows.length, 4)] ||
+                        CONFIG.points.tetris;
+                    const comboBonus =
+                        combo > 0 ? combo * CONFIG.points.combo * level : 0;
+
+                    score += basePoints * level + comboBonus;
+                    lines += clearedRows.length;
+
+                    const newLevel = Math.floor(lines / 10) + startLevel;
+                    if (newLevel > level) {
+                        level = Math.min(newLevel, 20);
+                    }
+
+                    showComboText(clearedRows.length, combo);
+                    updateUI();
+                } else {
+                    combo = -1;
+                }
+            }
+
+            function getGhostY() {
+                let ghostY = currentY;
+                while (isValidPosition(currentX, ghostY + 1, currentRotation)) {
+                    ghostY++;
+                }
+                return ghostY;
+            }
+
+            function togglePause() {
+                isPaused = !isPaused;
+                if (isPaused) {
+                    pauseScreen.classList.remove("hidden");
+                } else {
+                    pauseScreen.classList.add("hidden");
+                    lastDrop = performance.now();
+                    gameStartTime = Date.now() - totalPlayTime * 1000;
+                }
+            }
+
+            function gameOver() {
+                isPlaying = false;
+                stopTimer();
+                if (gameLoop) cancelAnimationFrame(gameLoop);
+
+                // Update high score
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem("tetrisHighScore", highScore);
+                    highScoreDisplay.textContent = highScore;
+                }
+
+                // Show game over screen
+                document.getElementById("finalScore").textContent =
+                    score.toLocaleString();
+                document.getElementById("finalLevel").textContent = level;
+                document.getElementById("finalLines").textContent = lines;
+                gameOverScreen.classList.remove("hidden");
+
+                // Show save score modal after a short delay
+                setTimeout(showSaveModal, 500);
+            }
+
+            // ==================== SAVE SCORE FUNCTIONS ====================
+            function showSaveModal() {
+                document.getElementById("modalScore").textContent =
+                    score.toLocaleString();
+                document.getElementById("modalLevel").textContent = level;
+                document.getElementById("modalLines").textContent = lines;
+                document.getElementById("modalTime").textContent =
+                    formatTime(totalPlayTime);
+                saveScoreModal.classList.add("show");
+            }
+
+            function closeSaveModal() {
+                saveScoreModal.classList.remove("show");
+            }
+
+            function saveScoreToLark() {
+                // Generate the Lark Form URL with prefill values
+                const larkUrl = generateLarkFormUrl(score, totalPlayTime);
+
+                // Log URL for debugging (remove in production)
+                console.log("Lark Form URL:", larkUrl);
+
+                // Redirect to Lark Form
+                window.open(larkUrl, "_blank");
+
+                // Close the modal
+                closeSaveModal();
+            }
+
+            // ==================== PARTICLES ====================
+            function createLockParticles() {
+                const shape = CONFIG.pieces[currentPiece][currentRotation];
+                const color = CONFIG.colors[currentPiece].main;
+
+                for (let row = 0; row < shape.length; row++) {
+                    for (let col = 0; col < shape[row].length; col++) {
+                        if (shape[row][col]) {
+                            const px =
+                                (currentX + col) * CONFIG.blockSize +
+                                CONFIG.blockSize / 2;
+                            const py =
+                                (currentY + row) * CONFIG.blockSize +
+                                CONFIG.blockSize / 2;
+
+                            for (let i = 0; i < 3; i++) {
+                                particles.push({
+                                    x: px,
+                                    y: py,
+                                    vx: (Math.random() - 0.5) * 4,
+                                    vy: (Math.random() - 0.5) * 4,
+                                    life: 1,
+                                    color: color,
+                                    size: 3 + Math.random() * 2,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            function createLineClearParticles(row) {
+                for (let col = 0; col < CONFIG.cols; col++) {
+                    const color =
+                        CONFIG.colors[board[row][col]]?.main || "#fff";
+                    const px = col * CONFIG.blockSize + CONFIG.blockSize / 2;
+                    const py = row * CONFIG.blockSize + CONFIG.blockSize / 2;
+
+                    for (let i = 0; i < 8; i++) {
+                        particles.push({
+                            x: px,
+                            y: py,
+                            vx: (Math.random() - 0.5) * 10,
+                            vy: (Math.random() - 0.5) * 6 - 2,
+                            life: 1,
+                            color: color,
+                            size: 4 + Math.random() * 4,
+                        });
+                    }
+                }
+            }
+
+            function updateParticles() {
+                particles = particles.filter((p) => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.1;
+                    p.life -= 0.025;
+                    p.size *= 0.97;
+                    return p.life > 0;
+                });
+            }
+
+            function showComboText(linesCleared, comboCount) {
+                const texts = {
+                    1: "SINGLE",
+                    2: "DOUBLE",
+                    3: "TRIPLE",
+                    4: "TETRIS!",
+                };
+
+                let text = texts[Math.min(linesCleared, 4)];
+                if (comboCount > 0) {
+                    text += ` x${comboCount + 1}`;
+                }
+
+                comboText.textContent = text;
+                comboText.classList.remove("show");
+                void comboText.offsetWidth;
+                comboText.classList.add("show");
+            }
+
+            // ==================== RENDERING ====================
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawGrid();
+                drawBoard();
+                drawGhostPiece();
+                drawCurrentPiece();
+                drawParticles();
+            }
+
+            function drawEmptyBoard() {
+                ctx.fillStyle = "#0a0a1a";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                drawGrid();
+            }
+
+            function drawGrid() {
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+                ctx.lineWidth = 1;
+
+                for (let x = 0; x <= CONFIG.cols; x++) {
+                    ctx.beginPath();
+                    ctx.moveTo(x * CONFIG.blockSize, 0);
+                    ctx.lineTo(x * CONFIG.blockSize, canvas.height);
+                    ctx.stroke();
+                }
+
+                for (let y = 0; y <= CONFIG.rows; y++) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y * CONFIG.blockSize);
+                    ctx.lineTo(canvas.width, y * CONFIG.blockSize);
+                    ctx.stroke();
+                }
+            }
+
+            function drawBoard() {
+                for (let row = 0; row < CONFIG.rows; row++) {
+                    for (let col = 0; col < CONFIG.cols; col++) {
+                        if (board[row][col]) {
+                            drawBlock(
+                                ctx,
+                                col,
+                                row,
+                                board[row][col],
+                                CONFIG.blockSize
+                            );
+                        }
+                    }
+                }
+            }
+
+            function drawBlock(context, x, y, type, size, alpha = 1) {
+                const colors = CONFIG.colors[type];
+                const px = x * size;
+                const py = y * size;
+                const padding = 1;
+
+                context.globalAlpha = alpha;
+
+                context.fillStyle = colors.main;
+                context.fillRect(
+                    px + padding,
+                    py + padding,
+                    size - padding * 2,
+                    size - padding * 2
+                );
+
+                context.fillStyle = colors.light;
+                context.fillRect(
+                    px + padding,
+                    py + padding,
+                    size - padding * 2,
+                    size / 4
+                );
+                context.fillRect(
+                    px + padding,
+                    py + padding,
+                    size / 4,
+                    size - padding * 2
+                );
+
+                context.fillStyle = colors.dark;
+                context.fillRect(
+                    px + padding,
+                    py + size - size / 4,
+                    size - padding * 2,
+                    size / 4 - padding
+                );
+                context.fillRect(
+                    px + size - size / 4,
+                    py + padding,
+                    size / 4 - padding,
+                    size - padding * 2
+                );
+
+                const gradient = context.createRadialGradient(
+                    px + size / 2,
+                    py + size / 2,
+                    0,
+                    px + size / 2,
+                    py + size / 2,
+                    size / 2
+                );
+                gradient.addColorStop(0, `${colors.light}40`);
+                gradient.addColorStop(1, "transparent");
+                context.fillStyle = gradient;
+                context.fillRect(
+                    px + padding,
+                    py + padding,
+                    size - padding * 2,
+                    size - padding * 2
+                );
+
+                context.globalAlpha = 1;
+            }
+
+            function drawGhostPiece() {
+                if (!currentPiece) return;
+
+                const ghostY = getGhostY();
+                const shape = CONFIG.pieces[currentPiece][currentRotation];
+
+                for (let row = 0; row < shape.length; row++) {
+                    for (let col = 0; col < shape[row].length; col++) {
+                        if (shape[row][col]) {
+                            const x = currentX + col;
+                            const y = ghostY + row;
+
+                            if (y >= 0) {
+                                drawBlock(
+                                    ctx,
+                                    x,
+                                    y,
+                                    currentPiece,
+                                    CONFIG.blockSize,
+                                    0.2
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
+            function drawCurrentPiece() {
+                if (!currentPiece) return;
+
+                const shape = CONFIG.pieces[currentPiece][currentRotation];
+
+                ctx.shadowColor = CONFIG.colors[currentPiece].main;
+                ctx.shadowBlur = 15;
+
+                for (let row = 0; row < shape.length; row++) {
+                    for (let col = 0; col < shape[row].length; col++) {
+                        if (shape[row][col]) {
+                            const x = currentX + col;
+                            const y = currentY + row;
+
+                            if (y >= 0) {
+                                drawBlock(
+                                    ctx,
+                                    x,
+                                    y,
+                                    currentPiece,
+                                    CONFIG.blockSize
+                                );
+                            }
+                        }
+                    }
+                }
+
+                ctx.shadowBlur = 0;
+            }
+
+            function drawParticles() {
+                particles.forEach((p) => {
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+            }
+
+            function drawHoldPiece() {
+                holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+
+                if (!holdPiece) return;
+
+                const shape = CONFIG.pieces[holdPiece][0];
+                const blockSize = CONFIG.previewBlockSize;
+
+                const offsetX =
+                    (holdCanvas.width - shape[0].length * blockSize) / 2;
+                const offsetY =
+                    (holdCanvas.height - shape.length * blockSize) / 2;
+
+                holdCtx.save();
+                holdCtx.translate(offsetX, offsetY);
+
+                if (!canHold) {
+                    holdCtx.globalAlpha = 0.4;
+                }
+
+                for (let row = 0; row < shape.length; row++) {
+                    for (let col = 0; col < shape[row].length; col++) {
+                        if (shape[row][col]) {
+                            drawPreviewBlock(
+                                holdCtx,
+                                col,
+                                row,
+                                holdPiece,
+                                blockSize
+                            );
+                        }
+                    }
+                }
+
+                holdCtx.restore();
+            }
+
+            function drawNextPieces() {
+                nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+
+                const blockSize = CONFIG.previewBlockSize;
+                let yOffset = 10;
+
+                for (let i = 0; i < Math.min(5, nextPieces.length); i++) {
+                    const piece = nextPieces[i];
+                    const shape = CONFIG.pieces[piece][0];
+
+                    const offsetX =
+                        (nextCanvas.width - shape[0].length * blockSize) / 2;
+
+                    nextCtx.save();
+                    nextCtx.translate(offsetX, yOffset);
+
+                    for (let row = 0; row < shape.length; row++) {
+                        for (let col = 0; col < shape[row].length; col++) {
+                            if (shape[row][col]) {
+                                drawPreviewBlock(
+                                    nextCtx,
+                                    col,
+                                    row,
+                                    piece,
+                                    blockSize
+                                );
+                            }
+                        }
+                    }
+
+                    nextCtx.restore();
+
+                    yOffset += shape.length * blockSize + 10;
+                }
+            }
+
+            function drawPreviewBlock(context, x, y, type, size) {
+                const colors = CONFIG.colors[type];
+                const px = x * size;
+                const py = y * size;
+                const padding = 1;
+
+                const gradient = context.createLinearGradient(
+                    px,
+                    py,
+                    px + size,
+                    py + size
+                );
+                gradient.addColorStop(0, colors.light);
+                gradient.addColorStop(0.5, colors.main);
+                gradient.addColorStop(1, colors.dark);
+
+                context.fillStyle = gradient;
+                context.beginPath();
+                context.roundRect(
+                    px + padding,
+                    py + padding,
+                    size - padding * 2,
+                    size - padding * 2,
+                    3
+                );
+                context.fill();
+
+                context.fillStyle = `${colors.light}50`;
+                context.fillRect(
+                    px + padding + 2,
+                    py + padding + 2,
+                    size / 3,
+                    size / 3
+                );
+            }
+
+            function updateUI() {
+                scoreDisplay.textContent = score.toLocaleString();
+                levelDisplay.textContent = level;
+                linesDisplay.textContent = lines;
+                comboDisplay.textContent = Math.max(0, combo);
+            }
+
+            // ==================== POLYFILL ====================
+            if (!CanvasRenderingContext2D.prototype.roundRect) {
+                CanvasRenderingContext2D.prototype.roundRect = function (
+                    x,
+                    y,
+                    w,
+                    h,
+                    r
+                ) {
+                    if (w < 2 * r) r = w / 2;
+                    if (h < 2 * r) r = h / 2;
+                    this.beginPath();
+                    this.moveTo(x + r, y);
+                    this.arcTo(x + w, y, x + w, y + h, r);
+                    this.arcTo(x + w, y + h, x, y + h, r);
+                    this.arcTo(x, y + h, x, y, r);
+                    this.arcTo(x, y, x + w, y, r);
+                    this.closePath();
+                    return this;
+                };
+            }
+
+            // ==================== START ====================
+            document.addEventListener("DOMContentLoaded", init);
+        </script>
+    </body>
+</html>

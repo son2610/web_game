@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="vi">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>🔨 Whack-a-Mole - Đập Chuột Chũi</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+                user-select: none;
+            }
+
+            body {
+                font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+                background: linear-gradient(
+                    135deg,
+                    #1a472a 0%,
+                    #2d5a3f 50%,
+                    #1a472a 100%
+                );
+                min-height: 100vh;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                padding: 10px;
+                overflow-x: hidden;
+            }
+
+            .game-wrapper {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 15px;
+            }
+
+            h1 {
+                color: #ffd700;
+                text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5),
+                    0 0 30px rgba(255, 215, 0, 0.5);
+                font-size: 2.2em;
+                text-align: center;
+            }
+
+            .game-container {
+                background: linear-gradient(
+                    180deg,
+                    #87ceeb 0%,
+                    #e0f6ff 30%,
+                    #8b4513 60%,
+                    #654321 100%
+                );
+                border-radius: 20px;
+                padding: 20px;
+                box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+                position: relative;
+            }
+
+            .stats-bar {
+                display: flex;
+                justify-content: space-around;
+                gap: 15px;
+                margin-bottom: 15px;
+                flex-wrap: wrap;
+            }
+
+            .stat-box {
+                background: linear-gradient(145deg, #4a3728, #2d1f14);
+                padding: 10px 20px;
+                border-radius: 15px;
+                color: white;
+                text-align: center;
+                min-width: 100px;
+                border: 3px solid #8b4513;
+            }
+
+            .stat-box .label {
+                font-size: 0.8em;
+                color: #ffd700;
+            }
+
+            .stat-box .value {
+                font-size: 1.5em;
+                font-weight: bold;
+            }
+
+            .game-board {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 25px;
+                padding: 25px;
+                background: linear-gradient(
+                    180deg,
+                    #228b22 0%,
+                    #006400 50%,
+                    #004d00 100%
+                );
+                border-radius: 15px;
+                border: 5px solid #8b4513;
+            }
+
+            .hole {
+                width: 120px;
+                height: 100px;
+                position: relative;
+                cursor: pointer;
+            }
+
+            .hole-shadow {
+                position: absolute;
+                bottom: 18px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 80px;
+                height: 25px;
+                background: radial-gradient(
+                    ellipse,
+                    #000 0%,
+                    #1a1a1a 60%,
+                    transparent 100%
+                );
+                border-radius: 50%;
+                z-index: 1;
+            }
+
+            .hole-back {
+                position: absolute;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 100px;
+                height: 30px;
+                background: radial-gradient(ellipse, #2a1a0a 0%, #3d2817 100%);
+                border-radius: 50%;
+                z-index: 1;
+            }
+
+            .mole-container {
+                position: absolute;
+                bottom: 25px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 85px;
+                height: 60px;
+                overflow: hidden;
+                z-index: 2;
+            }
+
+            .mole {
+                position: absolute;
+                bottom: -75px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 80px;
+                height: 75px;
+                border-radius: 50% 50% 45% 45%;
+                transition: bottom 0.15s ease-out;
+                cursor: pointer;
+            }
+
+            .mole.show {
+                bottom: 0;
+            }
+
+            .mole.hit {
+                animation: hitMole 0.2s ease-out forwards;
+            }
+
+            @keyframes hitMole {
+                0% {
+                    transform: translateX(-50%) scale(1);
+                }
+                50% {
+                    transform: translateX(-50%) scale(1.1) rotate(-10deg);
+                }
+                100% {
+                    transform: translateX(-50%) scale(0.8) translateY(50px);
+                    opacity: 0.5;
+                }
+            }
+
+            .hole-front {
+                position: absolute;
+                bottom: 0;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 110px;
+                height: 40px;
+                background: radial-gradient(
+                    ellipse at center top,
+                    #5c3d2e 0%,
+                    #3d2817 50%,
+                    #228b22 100%
+                );
+                border-radius: 50%;
+                z-index: 3;
+            }
+
+            .mole.normal {
+                background: radial-gradient(
+                    ellipse at 30% 30%,
+                    #a0522d 0%,
+                    #8b4513 50%,
+                    #654321 100%
+                );
+                box-shadow: inset 0 -8px 15px rgba(0, 0, 0, 0.4),
+                    inset 0 5px 10px rgba(255, 255, 255, 0.2);
+            }
+
+            .mole.golden {
+                background: radial-gradient(
+                    ellipse at 30% 30%,
+                    #ffd700 0%,
+                    #ffb300 50%,
+                    #ff8c00 100%
+                );
+                box-shadow: inset 0 -8px 15px rgba(0, 0, 0, 0.3),
+                    0 0 20px rgba(255, 215, 0, 0.7);
+                animation: goldenPulse 0.4s ease-in-out infinite alternate;
+            }
+
+            @keyframes goldenPulse {
+                0% {
+                    box-shadow: inset 0 -8px 15px rgba(0, 0, 0, 0.3),
+                        0 0 15px rgba(255, 215, 0, 0.5);
+                }
+                100% {
+                    box-shadow: inset 0 -8px 15px rgba(0, 0, 0, 0.3),
+                        0 0 30px rgba(255, 215, 0, 1);
+                }
+            }
+
+            .mole.speed {
+                background: radial-gradient(
+                    ellipse at 30% 30%,
+                    #00ced1 0%,
+                    #20b2aa 50%,
+                    #008b8b 100%
+                );
+                box-shadow: inset 0 -8px 15px rgba(0, 0, 0, 0.3),
+                    0 0 15px rgba(0, 206, 209, 0.5);
+            }
+
+            .mole.bomb {
+                background: radial-gradient(
+                    ellipse at 30% 30%,
+                    #4a4a4a 0%,
+                    #2d2d2d 50%,
+                    #1a1a1a 100%
+                );
+                box-shadow: inset 0 -8px 15px rgba(0, 0, 0, 0.5),
+                    0 0 10px rgba(255, 0, 0, 0.4);
+            }
+
+            .mole-face {
+                position: absolute;
+                width: 100%;
+                height: 100%;
+            }
+
+            .mole-eye {
+                position: absolute;
+                width: 16px;
+                height: 18px;
+                background: white;
+                border-radius: 50%;
+                top: 15px;
+                box-shadow: inset 2px 2px 4px rgba(0, 0, 0, 0.1);
+            }
+
+            .mole-eye.left {
+                left: 12px;
+            }
+            .mole-eye.right {
+                right: 12px;
+            }
+
+            .mole-eye::after {
+                content: "";
+                position: absolute;
+                width: 9px;
+                height: 11px;
+                background: #000;
+                border-radius: 50%;
+                top: 4px;
+                left: 4px;
+            }
+
+            .mole-eye::before {
+                content: "";
+                position: absolute;
+                width: 4px;
+                height: 4px;
+                background: white;
+                border-radius: 50%;
+                top: 5px;
+                left: 8px;
+                z-index: 1;
+            }
+
+            .mole-nose {
+                position: absolute;
+                width: 22px;
+                height: 16px;
+                background: radial-gradient(ellipse, #ff69b4 0%, #ff1493 100%);
+                border-radius: 50%;
+                top: 35px;
+                left: 50%;
+                transform: translateX(-50%);
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            }
+
+            .mole-teeth {
+                position: absolute;
+                top: 53px;
+                left: 50%;
+                transform: translateX(-50%);
+                display: flex;
+                gap: 2px;
+            }
+
+            .mole-teeth span {
+                width: 6px;
+                height: 8px;
+                background: white;
+                border-radius: 0 0 3px 3px;
+            }
+
+            .mole-whisker {
+                position: absolute;
+                width: 20px;
+                height: 2px;
+                background: #3d2817;
+                top: 42px;
+            }
+
+            .mole-whisker.l1 {
+                left: -8px;
+                transform: rotate(-15deg);
+            }
+            .mole-whisker.l2 {
+                left: -8px;
+                top: 48px;
+                transform: rotate(15deg);
+            }
+            .mole-whisker.r1 {
+                right: -8px;
+                transform: rotate(15deg);
+            }
+            .mole-whisker.r2 {
+                right: -8px;
+                top: 48px;
+                transform: rotate(-15deg);
+            }
+
+            .mole-icon {
+                position: absolute;
+                top: -2px;
+                left: 50%;
+                transform: translateX(-50%);
+                font-size: 16px;
+            }
+
+            .lives-container {
+                display: flex;
+                gap: 5px;
+            }
+
+            .life {
+                font-size: 1.4em;
+                transition: all 0.3s;
+            }
+
+            .life.lost {
+                filter: grayscale(1);
+                opacity: 0.3;
+            }
+
+            .time-bar {
+                width: 100%;
+                height: 10px;
+                background: rgba(0, 0, 0, 0.3);
+                border-radius: 5px;
+                overflow: hidden;
+                margin-top: 8px;
+            }
+
+            .time-bar-fill {
+                height: 100%;
+                background: linear-gradient(90deg, #4caf50, #ffd700);
+                transition: width 0.1s;
+            }
+
+            .btn {
+                padding: 12px 25px;
+                font-size: 1em;
+                font-weight: bold;
+                border: none;
+                border-radius: 10px;
+                cursor: pointer;
+                transition: transform 0.2s;
+            }
+
+            .btn:hover {
+                transform: translateY(-2px);
+            }
+
+            .btn-start {
+                background: linear-gradient(145deg, #4caf50, #2e7d32);
+                color: white;
+            }
+
+            .btn-pause {
+                background: linear-gradient(145deg, #ff9800, #f57c00);
+                color: white;
+            }
+
+            .btn-save {
+                background: linear-gradient(145deg, #ffd700, #ffa500);
+                color: #1a1a1a;
+            }
+
+            .btn-cancel {
+                background: linear-gradient(145deg, #666, #444);
+                color: white;
+            }
+
+            select {
+                padding: 10px 15px;
+                font-size: 1em;
+                border-radius: 8px;
+                border: 2px solid #8b4513;
+                background: #f5f5dc;
+            }
+
+            .score-popup {
+                position: fixed;
+                font-size: 2em;
+                font-weight: bold;
+                pointer-events: none;
+                z-index: 1000;
+                animation: popUp 0.7s ease-out forwards;
+                text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            }
+
+            @keyframes popUp {
+                0% {
+                    transform: translateY(0) scale(1);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translateY(-70px) scale(1.3);
+                    opacity: 0;
+                }
+            }
+
+            .combo-display {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                font-size: 2.5em;
+                font-weight: bold;
+                color: #ff4500;
+                text-shadow: 0 0 20px rgba(255, 69, 0, 0.8);
+                opacity: 0;
+                z-index: 100;
+                pointer-events: none;
+            }
+
+            .combo-display.show {
+                animation: comboAnim 0.8s ease-out forwards;
+            }
+
+            @keyframes comboAnim {
+                0% {
+                    transform: translate(-50%, -50%) scale(0.5);
+                    opacity: 0;
+                }
+                30% {
+                    transform: translate(-50%, -50%) scale(1.2);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translate(-50%, -50%) scale(1);
+                    opacity: 0;
+                }
+            }
+
+            #hammerCursor {
+                position: fixed;
+                pointer-events: none;
+                z-index: 9999;
+                font-size: 2.5em;
+                display: none;
+            }
+
+            #hammerCursor.swing {
+                animation: swing 0.12s ease-out;
+            }
+
+            @keyframes swing {
+                0% {
+                    transform: rotate(0deg);
+                }
+                50% {
+                    transform: rotate(-50deg);
+                }
+                100% {
+                    transform: rotate(0deg);
+                }
+            }
+
+            .shake {
+                animation: shake 0.4s ease-out;
+            }
+
+            @keyframes shake {
+                0%,
+                100% {
+                    transform: translateX(0);
+                }
+                25% {
+                    transform: translateX(-8px);
+                }
+                75% {
+                    transform: translateX(8px);
+                }
+            }
+
+            .modal-overlay {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.85);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 1000;
+            }
+
+            .modal-overlay.hidden {
+                display: none;
+            }
+
+            .modal {
+                background: linear-gradient(145deg, #2d5a3f, #1a472a);
+                padding: 30px;
+                border-radius: 20px;
+                text-align: center;
+                color: white;
+                max-width: 400px;
+                width: 90%;
+                border: 4px solid #ffd700;
+            }
+
+            .modal h2 {
+                color: #ffd700;
+                margin-bottom: 20px;
+            }
+
+            .modal-stats {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+                margin: 20px 0;
+            }
+
+            .modal-stat {
+                background: rgba(0, 0, 0, 0.3);
+                padding: 15px;
+                border-radius: 10px;
+            }
+
+            .modal-stat .label {
+                color: #aaa;
+                font-size: 0.85em;
+            }
+            .modal-stat .value {
+                color: #ffd700;
+                font-size: 1.5em;
+                font-weight: bold;
+            }
+
+            .modal-buttons {
+                display: flex;
+                gap: 10px;
+                justify-content: center;
+                flex-wrap: wrap;
+                margin-top: 20px;
+            }
+
+            .new-record {
+                background: linear-gradient(90deg, #ff0, #f90, #ff0);
+                background-size: 200% 100%;
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                animation: shine 1s linear infinite;
+                font-size: 1.4em;
+                margin-bottom: 15px;
+            }
+
+            @keyframes shine {
+                0% {
+                    background-position: 0% 50%;
+                }
+                100% {
+                    background-position: 200% 50%;
+                }
+            }
+
+            .guide-box {
+                background: rgba(0, 0, 0, 0.3);
+                padding: 15px;
+                border-radius: 10px;
+                margin: 15px 0;
+                text-align: left;
+            }
+
+            .guide-box p {
+                margin: 8px 0;
+                font-size: 0.9em;
+                color: #ddd;
+            }
+
+            @media (max-width: 480px) {
+                .hole {
+                    width: 90px;
+                    height: 80px;
+                }
+                .hole-front {
+                    width: 85px;
+                    height: 32px;
+                }
+                .hole-back {
+                    width: 75px;
+                    height: 24px;
+                }
+                .hole-shadow {
+                    width: 60px;
+                    height: 20px;
+                }
+                .mole-container {
+                    width: 65px;
+                    height: 50px;
+                }
+                .mole {
+                    width: 62px;
+                    height: 60px;
+                }
+                .game-board {
+                    gap: 15px;
+                    padding: 15px;
+                }
+                h1 {
+                    font-size: 1.5em;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <!-- Start Modal -->
+        <div id="startModal" class="modal-overlay">
+            <div class="modal">
+                <h2>🔨 Whack-a-Mole</h2>
+                <p style="color: #ccc; margin-bottom: 15px">
+                    Đập Chuột Chũi - Thử Thách Cao!
+                </p>
+
+                <div style="margin: 20px 0">
+                    <label
+                        style="
+                            color: #ffd700;
+                            display: block;
+                            margin-bottom: 8px;
+                        "
+                        >Độ khó:</label
+                    >
+                    <select id="difficultySelect">
+                        <option value="easy">🟢 Dễ - 90 giây</option>
+                        <option value="normal" selected>
+                            🟡 Thường - 60 giây
+                        </option>
+                        <option value="hard">🟠 Khó - 45 giây</option>
+                        <option value="extreme">🔴 Cực khó - 30 giây</option>
+                    </select>
+                </div>
+
+                <div class="guide-box">
+                    <h3 style="color: #ffd700; margin-bottom: 10px">
+                        Loại Chuột:
+                    </h3>
+                    <p>🐹 <b style="color: #8b4513">Thường</b>: +10 điểm</p>
+                    <p>⭐ <b style="color: #ffd700">Vàng</b>: +50 điểm</p>
+                    <p>💨 <b style="color: #00ced1">Nhanh</b>: +30 điểm</p>
+                    <p>
+                        💣 <b style="color: #ff4500">Bom</b>: -20 điểm & mất
+                        mạng!
+                    </p>
+                    <p style="margin-top: 10px">
+                        🔥 <b>Combo</b>: Đập liên tục để x5 điểm!
+                    </p>
+                </div>
+
+                <button class="btn btn-start" onclick="startGame()">
+                    🎮 Chơi Ngay!
+                </button>
+            </div>
+        </div>
+
+        <!-- End Modal -->
+        <div id="endModal" class="modal-overlay hidden">
+            <div class="modal">
+                <div id="newRecord" class="new-record" style="display: none">
+                    🏆 KỶ LỤC MỚI! 🏆
+                </div>
+                <h2 id="endTitle">⏱️ Hết Giờ!</h2>
+
+                <div class="modal-stats">
+                    <div class="modal-stat">
+                        <div class="label">Điểm</div>
+                        <div class="value" id="endScore">0</div>
+                    </div>
+                    <div class="modal-stat">
+                        <div class="label">Đã đập</div>
+                        <div class="value" id="endHits">0</div>
+                    </div>
+                    <div class="modal-stat">
+                        <div class="label">Max Combo</div>
+                        <div class="value" id="endCombo">0</div>
+                    </div>
+                    <div class="modal-stat">
+                        <div class="label">Thời gian</div>
+                        <div class="value" id="endTime">0:00</div>
+                    </div>
+                </div>
+
+                <div class="modal-buttons">
+                    <button class="btn btn-save" onclick="saveScore()">
+                        💾 Lưu Điểm
+                    </button>
+                    <button class="btn btn-cancel" onclick="closeModal()">
+                        ❌ Đóng
+                    </button>
+                    <button class="btn btn-start" onclick="restartGame()">
+                        🔄 Chơi Lại
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="game-wrapper">
+            <h1>🔨 Whack-a-Mole</h1>
+
+            <div class="game-container" id="gameContainer">
+                <div class="stats-bar">
+                    <div class="stat-box">
+                        <div class="label">Điểm</div>
+                        <div class="value" id="score">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">Kỷ lục</div>
+                        <div class="value" id="bestScore">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">Combo</div>
+                        <div class="value" id="combo">x1</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">Mạng</div>
+                        <div class="lives-container" id="lives">
+                            <span class="life">❤️</span>
+                            <span class="life">❤️</span>
+                            <span class="life">❤️</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stat-box" style="margin-bottom: 15px">
+                    <div class="label">Thời gian</div>
+                    <div class="value" id="timeLeft">60</div>
+                    <div class="time-bar">
+                        <div class="time-bar-fill" id="timeBar"></div>
+                    </div>
+                </div>
+
+                <div class="game-board" id="gameBoard">
+                    <div class="combo-display" id="comboDisplay"></div>
+                </div>
+            </div>
+
+            <button
+                class="btn btn-pause"
+                id="pauseBtn"
+                onclick="togglePause()"
+                style="display: none; margin-top: 15px"
+            >
+                ⏸️ Tạm Dừng
+            </button>
+        </div>
+
+        <div id="hammerCursor">🔨</div>
+
+        <script>
+            // ===== CONFIG =====
+            const LARK_URL =
+                "https://transform.sg.larksuite.com/share/base/form/shrlgKyYNYymM4eeHL38CVCHMph";
+
+            const CONFIG = {
+                easy: {
+                    time: 90,
+                    showTime: [1300, 1900],
+                    spawn: 1200,
+                    bomb: 0.05,
+                },
+                normal: {
+                    time: 60,
+                    showTime: [1000, 1500],
+                    spawn: 950,
+                    bomb: 0.1,
+                },
+                hard: {
+                    time: 45,
+                    showTime: [700, 1100],
+                    spawn: 750,
+                    bomb: 0.15,
+                },
+                extreme: {
+                    time: 30,
+                    showTime: [450, 750],
+                    spawn: 550,
+                    bomb: 0.2,
+                },
+            };
+
+            // ===== GAME STATE =====
+            let game = {
+                score: 0,
+                best: parseInt(localStorage.getItem("wam_best")) || 0,
+                combo: 0,
+                maxCombo: 0,
+                lives: 3,
+                timeLeft: 60,
+                totalTime: 60,
+                hits: 0,
+                playing: false,
+                paused: false,
+                playTime: 0,
+                diff: "normal",
+            };
+
+            // ===== LƯU KẾT QUẢ CUỐI GAME (FIX BUG) =====
+            let finalResult = {
+                score: 0,
+                hits: 0,
+                maxCombo: 0,
+                playTime: 0,
+            };
+
+            let timers = {};
+            let moles = {};
+
+            // ===== INIT =====
+            document.getElementById("bestScore").textContent = game.best;
+            buildBoard();
+            setupHammer();
+
+            function buildBoard() {
+                const board = document.getElementById("gameBoard");
+                const combo = board.querySelector(".combo-display");
+                board.innerHTML = "";
+                board.appendChild(combo);
+
+                for (let i = 0; i < 9; i++) {
+                    const hole = document.createElement("div");
+                    hole.className = "hole";
+                    hole.innerHTML = `
+                    <div class="hole-shadow"></div>
+                    <div class="hole-back"></div>
+                    <div class="mole-container">
+                        <div class="mole normal" id="mole-${i}">
+                            <div class="mole-face">
+                                <div class="mole-eye left"></div>
+                                <div class="mole-eye right"></div>
+                                <div class="mole-nose"></div>
+                                <div class="mole-teeth"><span></span><span></span></div>
+                                <div class="mole-whisker l1"></div>
+                                <div class="mole-whisker l2"></div>
+                                <div class="mole-whisker r1"></div>
+                                <div class="mole-whisker r2"></div>
+                                <div class="mole-icon" id="icon-${i}"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="hole-front"></div>
+                `;
+
+                    hole.onclick = (e) => whack(e, i);
+                    hole.ontouchstart = (e) => {
+                        e.preventDefault();
+                        whack(e, i);
+                    };
+                    board.appendChild(hole);
+                }
+            }
+
+            function setupHammer() {
+                const h = document.getElementById("hammerCursor");
+                document.onmousemove = (e) => {
+                    if (game.playing && !game.paused) {
+                        h.style.display = "block";
+                        h.style.left = e.clientX - 10 + "px";
+                        h.style.top = e.clientY - 45 + "px";
+                    }
+                };
+            }
+
+            function startGame() {
+                const diff = document.getElementById("difficultySelect").value;
+                const cfg = CONFIG[diff];
+
+                // Reset game state
+                game.score = 0;
+                game.combo = 0;
+                game.maxCombo = 0;
+                game.lives = 3;
+                game.timeLeft = cfg.time;
+                game.totalTime = cfg.time;
+                game.hits = 0;
+                game.playing = true;
+                game.paused = false;
+                game.playTime = 0;
+                game.diff = diff;
+                moles = {};
+
+                // Reset moles UI
+                for (let i = 0; i < 9; i++) {
+                    const m = document.getElementById(`mole-${i}`);
+                    m.className = "mole normal";
+                }
+
+                updateUI();
+                updateLives();
+                updateTime();
+
+                document.getElementById("startModal").classList.add("hidden");
+                document.getElementById("pauseBtn").style.display = "block";
+                document.getElementById("hammerCursor").style.display = "block";
+
+                // Start timers
+                timers.main = setInterval(() => {
+                    if (!game.paused && game.playing) {
+                        game.timeLeft--;
+                        updateTime();
+                        if (game.timeLeft <= 0) endGame(false);
+                    }
+                }, 1000);
+
+                timers.play = setInterval(() => {
+                    if (!game.paused && game.playing) game.playTime++;
+                }, 1000);
+
+                timers.spawn = setInterval(() => {
+                    if (!game.paused && game.playing) spawnMole();
+                }, cfg.spawn);
+
+                spawnMole();
+            }
+
+            function spawnMole() {
+                if (!game.playing || game.paused) return;
+
+                const cfg = CONFIG[game.diff];
+                const empty = [];
+                for (let i = 0; i < 9; i++) {
+                    if (!moles[i]) empty.push(i);
+                }
+                if (empty.length === 0) return;
+
+                const idx = empty[Math.floor(Math.random() * empty.length)];
+                const mole = document.getElementById(`mole-${idx}`);
+                const icon = document.getElementById(`icon-${idx}`);
+
+                const r = Math.random();
+                let type = "normal",
+                    ic = "";
+                if (r < cfg.bomb) {
+                    type = "bomb";
+                    ic = "💣";
+                } else if (r < cfg.bomb + 0.07) {
+                    type = "golden";
+                    ic = "⭐";
+                } else if (r < cfg.bomb + 0.15) {
+                    type = "speed";
+                    ic = "💨";
+                }
+
+                mole.className = `mole ${type} show`;
+                icon.textContent = ic;
+                moles[idx] = { type };
+
+                const [min, max] = cfg.showTime;
+                let time = min + Math.random() * (max - min);
+                if (type === "speed") time *= 0.5;
+
+                moles[idx].timer = setTimeout(() => {
+                    if (moles[idx]) {
+                        hideMole(idx);
+                        if (type !== "bomb") {
+                            game.combo = 0;
+                            updateUI();
+                        }
+                    }
+                }, time);
+            }
+
+            function hideMole(idx) {
+                const m = document.getElementById(`mole-${idx}`);
+                m.classList.remove("show");
+                if (moles[idx]?.timer) clearTimeout(moles[idx].timer);
+                delete moles[idx];
+            }
+
+            function whack(e, idx) {
+                if (!game.playing || game.paused) return;
+
+                const mole = document.getElementById(`mole-${idx}`);
+                const hammer = document.getElementById("hammerCursor");
+
+                hammer.classList.remove("swing");
+                void hammer.offsetWidth;
+                hammer.classList.add("swing");
+
+                if (!moles[idx]) {
+                    game.combo = 0;
+                    popup(e, "MISS", "#888");
+                    updateUI();
+                    return;
+                }
+
+                const type = moles[idx].type;
+                clearTimeout(moles[idx].timer);
+                delete moles[idx];
+
+                mole.classList.add("hit");
+                setTimeout(() => {
+                    mole.classList.remove("show", "hit");
+                    mole.className = "mole normal";
+                }, 200);
+
+                let pts = 0,
+                    color = "#4CAF50";
+                switch (type) {
+                    case "normal":
+                        pts = 10;
+                        break;
+                    case "golden":
+                        pts = 50;
+                        color = "#FFD700";
+                        break;
+                    case "speed":
+                        pts = 30;
+                        color = "#00CED1";
+                        break;
+                    case "bomb":
+                        pts = -20;
+                        color = "#FF4500";
+                        game.lives--;
+                        game.combo = 0;
+                        updateLives();
+                        shake();
+                        if (game.lives <= 0) {
+                            endGame(true);
+                            return;
+                        }
+                        break;
+                }
+
+                if (type !== "bomb") {
+                    game.combo++;
+                    game.hits++;
+                    if (game.combo > game.maxCombo) game.maxCombo = game.combo;
+
+                    const mult = Math.min(Math.floor(game.combo / 5) + 1, 5);
+                    pts *= mult;
+
+                    if (game.combo >= 5 && game.combo % 5 === 0)
+                        showCombo(mult);
+                }
+
+                game.score = Math.max(0, game.score + pts);
+                popup(e, (pts >= 0 ? "+" : "") + pts, color);
+                particles(e, color);
+                updateUI();
+            }
+
+            function popup(e, text, color) {
+                const p = document.createElement("div");
+                p.className = "score-popup";
+                p.textContent = text;
+                p.style.left =
+                    (e.clientX || e.touches?.[0]?.clientX || 200) + "px";
+                p.style.top =
+                    (e.clientY || e.touches?.[0]?.clientY || 200) + "px";
+                p.style.color = color;
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 700);
+            }
+
+            function showCombo(m) {
+                const c = document.getElementById("comboDisplay");
+                c.textContent = `🔥 x${m} COMBO! 🔥`;
+                c.classList.remove("show");
+                void c.offsetWidth;
+                c.classList.add("show");
+            }
+
+            function particles(e, color) {
+                const x = e.clientX || e.touches?.[0]?.clientX || 200;
+                const y = e.clientY || e.touches?.[0]?.clientY || 200;
+                for (let i = 0; i < 6; i++) {
+                    const p = document.createElement("div");
+                    p.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:8px;height:8px;background:${color};border-radius:50%;pointer-events:none;z-index:999;`;
+                    document.body.appendChild(p);
+
+                    const ang = (i / 6) * Math.PI * 2;
+                    const spd = 60 + Math.random() * 60;
+                    let px = x,
+                        py = y,
+                        op = 1;
+
+                    const anim = () => {
+                        px += Math.cos(ang) * spd * 0.025;
+                        py += Math.sin(ang) * spd * 0.025 + 1.5;
+                        op -= 0.04;
+                        p.style.left = px + "px";
+                        p.style.top = py + "px";
+                        p.style.opacity = op;
+                        if (op > 0) requestAnimationFrame(anim);
+                        else p.remove();
+                    };
+                    requestAnimationFrame(anim);
+                }
+            }
+
+            function shake() {
+                const c = document.getElementById("gameContainer");
+                c.classList.remove("shake");
+                void c.offsetWidth;
+                c.classList.add("shake");
+            }
+
+            function updateUI() {
+                document.getElementById("score").textContent = game.score;
+                document.getElementById("combo").textContent = `x${Math.min(
+                    Math.floor(game.combo / 5) + 1,
+                    5
+                )}`;
+
+                if (game.score > game.best) {
+                    game.best = game.score;
+                    document.getElementById("bestScore").textContent =
+                        game.best;
+                    localStorage.setItem("wam_best", game.best);
+                }
+            }
+
+            function updateLives() {
+                document.querySelectorAll("#lives .life").forEach((h, i) => {
+                    h.classList.toggle("lost", i >= game.lives);
+                });
+            }
+
+            function updateTime() {
+                document.getElementById("timeLeft").textContent = game.timeLeft;
+                const pct = (game.timeLeft / game.totalTime) * 100;
+                const bar = document.getElementById("timeBar");
+                bar.style.width = pct + "%";
+
+                if (pct <= 20)
+                    bar.style.background = "linear-gradient(90deg, #f00, #f50)";
+                else if (pct <= 50)
+                    bar.style.background = "linear-gradient(90deg, #f50, #fd0)";
+                else
+                    bar.style.background =
+                        "linear-gradient(90deg, #4CAF50, #fd0)";
+            }
+
+            function togglePause() {
+                if (!game.playing) return;
+                game.paused = !game.paused;
+                document.getElementById("pauseBtn").textContent = game.paused
+                    ? "▶️ Tiếp Tục"
+                    : "⏸️ Tạm Dừng";
+                document.getElementById("hammerCursor").style.display =
+                    game.paused ? "none" : "block";
+            }
+
+            function endGame(isOver) {
+                game.playing = false;
+
+                // ===== LƯU KẾT QUẢ TRƯỚC KHI CLEAR =====
+                finalResult.score = game.score;
+                finalResult.hits = game.hits;
+                finalResult.maxCombo = game.maxCombo;
+                finalResult.playTime = game.playTime;
+
+                // Clear timers
+                clearInterval(timers.main);
+                clearInterval(timers.spawn);
+                clearInterval(timers.play);
+
+                // Hide all moles
+                for (let i = 0; i < 9; i++) hideMole(i);
+
+                document.getElementById("hammerCursor").style.display = "none";
+                document.getElementById("pauseBtn").style.display = "none";
+
+                // Update modal với finalResult
+                document.getElementById("endTitle").textContent = isOver
+                    ? "💀 Game Over!"
+                    : "⏱️ Hết Giờ!";
+                document.getElementById("newRecord").style.display =
+                    finalResult.score > 0 && finalResult.score >= game.best
+                        ? "block"
+                        : "none";
+                document.getElementById("endScore").textContent =
+                    finalResult.score;
+                document.getElementById("endHits").textContent =
+                    finalResult.hits;
+                document.getElementById("endCombo").textContent =
+                    finalResult.maxCombo;
+                document.getElementById("endTime").textContent = formatTime(
+                    finalResult.playTime
+                );
+                document.getElementById("endModal").classList.remove("hidden");
+            }
+
+            function formatTime(sec) {
+                return `${Math.floor(sec / 60)}:${(sec % 60)
+                    .toString()
+                    .padStart(2, "0")}`;
+            }
+
+            // ===== SAVE SCORE - SỬ DỤNG finalResult =====
+            function saveScore() {
+                const params = new URLSearchParams();
+                params.append("prefill_gameName", "Whack-a-Mole");
+                params.append("prefill_Score", finalResult.score); // Dùng finalResult thay vì game.score
+                params.append("prefill_timePlay(second)", finalResult.playTime); // Dùng finalResult
+                params.append("hide_gameName", "1");
+                params.append("hide_Score", "1");
+                params.append("hide_timePlay(second)", "1");
+
+                const url = `${LARK_URL}?${params.toString()}`;
+
+                console.log("Saving score:", finalResult.score); // Debug log
+                console.log("URL:", url); // Debug log
+
+                window.open(url, "_blank");
+            }
+
+            function closeModal() {
+                document.getElementById("endModal").classList.add("hidden");
+                document
+                    .getElementById("startModal")
+                    .classList.remove("hidden");
+            }
+
+            function restartGame() {
+                document.getElementById("endModal").classList.add("hidden");
+                startGame();
+            }
+
+            document.onkeydown = (e) => {
+                if (
+                    ["Space", "Escape", "KeyP"].includes(e.code) &&
+                    game.playing
+                ) {
+                    e.preventDefault();
+                    togglePause();
+                }
+            };
+
+            updateTime();
+        </script>
+    </body>
+</html>
